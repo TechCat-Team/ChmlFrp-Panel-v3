@@ -878,13 +878,31 @@ async function confirmDelete(row: WhitelistRecord) {
             return;
         }
         let deleting = false;
+        const fee = latest.delete_fee;
+        const freeAt = date(latest.free_delete_at);
+        const freeMonths = policy.value?.freeDeleteMonths ?? 3;
         const deleteDialog = dialog.warning({
             title: '删除过白域名',
-            content:
-                latest.delete_fee > 0
-                    ? `${row.domain} 过白未满三个月，删除将扣除500积分。免费删除时间：${date(latest.free_delete_at)}（北京时间）。确认删除？`
-                    : `确认删除 ${row.domain}？该域名已满三个月，本次删除免费。`,
-            positiveText: latest.delete_fee > 0 ? '扣除500积分并删除' : '确认免费删除',
+            content: () =>
+                h('div', { style: 'line-height: 1.6;' }, [
+                    h(
+                        'p',
+                        `为防止滥用，${latest.domain} 过白满 ${freeMonths} 个月后（${freeAt}，北京时间）可免费删除。`
+                    ),
+                    fee > 0
+                        ? h('p', { style: 'color: #f5222d; margin: 8px 0;' }, [
+                              '现在删除将扣除 ',
+                              h('span', { style: 'font-weight: 600;' }, String(fee)),
+                              ' 积分',
+                          ])
+                        : h(
+                              'p',
+                              { style: 'color: #18a058; margin: 8px 0;' },
+                              '当前已满免费删除期限，本次删除不扣除积分。'
+                          ),
+                    h('p', { style: 'color: #999; font-size: 12px; margin-top: 8px;' }, '该操作不可恢复'),
+                ]),
+            positiveText: fee > 0 ? `扣除${fee}积分并删除` : '确认免费删除',
             negativeText: '取消',
             onPositiveClick: async () => {
                 if (deleting) return false;

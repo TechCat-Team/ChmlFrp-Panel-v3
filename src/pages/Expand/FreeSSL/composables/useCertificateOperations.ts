@@ -3,6 +3,9 @@ import { useMessage, useDialog } from 'naive-ui';
 import api from '@/api';
 import type { Certificate } from '../types';
 
+/** 删除未到期证书需扣除的积分，与后端扣除规则保持一致 */
+const CERT_DELETE_FEE = 1000;
+
 /**
  * 证书操作 composable
  */
@@ -16,13 +19,21 @@ export function useCertificateOperations(
     const deleting = ref<number | null>(null);
     const downloading = ref<number | null>(null);
 
-    // 计算距离到期日的天数
-    const getDaysUntilExpiry = (expiresAt: string): number => {
-        const expiryDate = new Date(expiresAt);
-        const now = new Date();
-        const diffTime = expiryDate.getTime() - now.getTime();
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        return diffDays;
+    // 统一按北京时间展示免费删除时间
+    const formatDateTime = (value: string): string => {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return value;
+        return date
+            .toLocaleString('zh-CN', {
+                timeZone: 'Asia/Shanghai',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+            })
+            .replace(/\//g, '-');
     };
 
     // 验证证书
@@ -52,23 +63,27 @@ export function useCertificateOperations(
             return;
         }
 
-        // 检查是否需要扣除积分
+        // 与后端一致：仅未到期的已签发证书需要扣除积分
         const shouldDeductPoints =
-            certificate.status === 'issued' && certificate.expiresAt && getDaysUntilExpiry(certificate.expiresAt) > 7;
+            certificate.status === 'issued' &&
+            !!certificate.expiresAt &&
+            new Date(certificate.expiresAt).getTime() > Date.now();
 
         if (shouldDeductPoints) {
-            // 显示积分扣除提示
             const currentIntegral = userInfo?.integral || 0;
-            const afterDeleteIntegral = currentIntegral - 1000;
+            const afterDeleteIntegral = Math.max(0, currentIntegral - CERT_DELETE_FEE);
 
             dialog.warning({
                 title: '确认删除证书',
                 content: () =>
                     h('div', { style: 'line-height: 1.6;' }, [
-                        h('p', `确定要删除证书 "${certificate.domains}" 吗？`),
+                        h(
+                            'p',
+                            `为防止滥用，证书到期后（${formatDateTime(certificate.expiresAt!)}）可免费删除。`
+                        ),
                         h('p', { style: 'color: #f5222d; margin: 8px 0;' }, [
-                            '⚠️ 删除未到期SSL将扣除 ',
-                            h('span', { style: 'font-weight: 600;' }, '1000'),
+                            '现在删除将扣除 ',
+                            h('span', { style: 'font-weight: 600;' }, String(CERT_DELETE_FEE)),
                             ' 积分',
                         ]),
                         h('div', { style: 'color: #666; font-size: 13px;' }, [
@@ -77,9 +92,9 @@ export function useCertificateOperations(
                             ' → 删除后：',
                             h('span', { style: 'color: #f5222d; font-weight: 500;' }, afterDeleteIntegral),
                         ]),
-                        h('p', { style: 'color: #999; font-size: 12px; margin-top: 8px;' }, '此操作不可恢复'),
+                        h('p', { style: 'color: #999; font-size: 12px; margin-top: 8px;' }, '该操作不可恢复'),
                     ]),
-                positiveText: '确认删除',
+                positiveText: `扣除${CERT_DELETE_FEE}积分并删除`,
                 negativeText: '取消',
                 onPositiveClick: async () => {
                     if (!userInfo?.usertoken) {
@@ -100,11 +115,13 @@ export function useCertificateOperations(
                 },
             });
         } else {
-            // 普通删除确认
+            // 已到期或未签发证书，删除免费
             dialog.warning({
-                title: '确认删除',
-                content: `确定要删除证书 "${certificate.domains}" 吗？此操作不可恢复。`,
-                positiveText: '确定',
+                title: '确认删除证书',
+                content: certificate.expiresAt
+                    ? `为防止滥用，该证书已于 ${formatDateTime(certificate.expiresAt)} 到期，本次删除免费。此操作不可恢复，确认删除？`
+                    : `确认删除证书 "${certificate.domains}"？本次删除免费，此操作不可恢复。`,
+                positiveText: '确认免费删除',
                 negativeText: '取消',
                 onPositiveClick: async () => {
                     if (!userInfo?.usertoken) {
