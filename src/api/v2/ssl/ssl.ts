@@ -4,7 +4,7 @@ import { BaseResponse } from '../axios/axiosInstance';
 import { getAuthorizationHeaders } from '@/utils/authToken';
 
 // SSL证书提供商类型
-export type SSLProvider = 'letsencrypt' | 'zerossl' | 'google';
+export type SSLProvider = 'letsencrypt' | 'zerossl' | 'google' | 'manual';
 
 // 挑战类型
 export type ChallengeType = 'http01' | 'dns01';
@@ -127,6 +127,26 @@ export interface DeleteCertificateParams {
     // 无参数，token 通过 Bearer header 传递
 }
 
+// 手动导入证书请求参数
+export interface ImportCertificateParams {
+    certificate: string;
+    privateKey: string;
+    domains?: string[] | string;
+}
+
+// 手动导入证书响应
+export interface ImportCertificateResponse extends BaseResponse {
+    data: {
+        id: number;
+        provider: SSLProvider;
+        domains: string;
+        status: CertificateStatus;
+        issuedAt?: string;
+        expiresAt?: string;
+        createdAt: string;
+    };
+}
+
 /**
  * 申请SSL证书
  * @param params 申请证书参数
@@ -183,6 +203,15 @@ export const downloadCertificate = async (
         responseType: 'text',
     });
     return response.data;
+};
+
+/**
+ * 手动导入 SSL 证书
+ * @param params 证书与私钥
+ * @returns 导入证书响应
+ */
+export const importCertificate = async (params: ImportCertificateParams): Promise<ImportCertificateResponse> => {
+    return axiosInstance.post('/ssl/import', params);
 };
 
 /**

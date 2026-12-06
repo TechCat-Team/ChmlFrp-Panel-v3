@@ -33,6 +33,8 @@ export interface TunnelCard {
     regionRuleMode: 'none' | 'whitelist' | 'blacklist';
     regionRules: string[];
     forceHttps?: string;
+    httpsTerminate?: string;
+    sslCertificateId?: number | null;
 }
 
 export interface NodeCard {
@@ -99,6 +101,10 @@ export interface TunnelFormData {
     regionRuleMode: 'none' | 'whitelist' | 'blacklist';
     regionRules: string[];
     forceHttps: boolean;
+    /** 是否由节点终止 TLS 并回源到本地 HTTP 服务 */
+    httpsTerminate: boolean;
+    /** HTTP 回源使用的证书 ID */
+    sslCertificateId: number | null;
 }
 
 export interface NodeFilters {

@@ -9,6 +9,7 @@
                     </template>
                     刷新
                 </n-button>
+                <n-button round quaternary @click="importCertificateModal = true"> 导入证书 </n-button>
                 <n-button @click="handleCreateCertificate" type="primary" round quaternary>
                     <template #icon>
                         <n-icon :component="AddOutline" />
@@ -55,6 +56,12 @@
         @update:model="certificateFormModel = $event as CertificateFormModel"
         @submit="handleSubmitCertificate"
     />
+    <ImportCertificateModal
+        :show="importCertificateModal"
+        :loading="importLoading"
+        @update:show="importCertificateModal = $event"
+        @submit="handleImportCertificate"
+    />
     <CertificateDetailModal
         :show="detailModal"
         :detail="certificateDetail"
@@ -66,12 +73,15 @@
 
 <script lang="ts" setup>
 import { ref, watch, onMounted } from 'vue';
+import { useMessage } from 'naive-ui';
 import { RefreshOutline, AddOutline } from '@vicons/ionicons5';
+import api from '@/api';
 import { useUserStore } from '@/stores/user';
 import { useCertificateList } from './composables/useCertificateList';
 import { useCertificateRequest } from './composables/useCertificateRequest';
 import { useCertificateOperations } from './composables/useCertificateOperations';
 import CreateCertificateModal from './components/CreateCertificateModal.vue';
+import ImportCertificateModal from './components/ImportCertificateModal.vue';
 import CertificateCard from './components/CertificateCard.vue';
 import CertificateDetailModal from './components/CertificateDetailModal.vue';
 import type { CertificateFormModel } from './types';
@@ -79,6 +89,7 @@ import type { PendingCertificateDetail, IssuedCertificateDetail } from '@/api/v2
 
 const userStore = useUserStore();
 const userInfo = userStore.userInfo;
+const message = useMessage();
 
 // 证书列表
 const { loading, certificateData, fetchCertificateData } = useCertificateList(userInfo || undefined);
@@ -109,6 +120,8 @@ const { verifying, downloading, verifyCertificate, deleteCertificate, downloadCe
 
 // 模态框状态
 const createCertificateModal = ref(false);
+const importCertificateModal = ref(false);
+const importLoading = ref(false);
 const detailModal = ref(false);
 const certificateDetail = ref<PendingCertificateDetail | IssuedCertificateDetail | null>(null);
 const selectedCertificateId = ref<number | null>(null);
@@ -138,6 +151,21 @@ const handleCreateCertificate = () => {
 // 提交申请证书表单
 const handleSubmitCertificate = async () => {
     await requestCertificate(certificateFormModel.value);
+};
+
+// 导入证书
+const handleImportCertificate = async (payload: { certificate: string; privateKey: string; domains?: string }) => {
+    importLoading.value = true;
+    try {
+        await api.v2.ssl.importCertificate(payload);
+        message.success('证书导入成功');
+        importCertificateModal.value = false;
+        fetchCertificateData();
+    } catch (error) {
+        message.error('导入证书失败: ' + (error as Error).message);
+    } finally {
+        importLoading.value = false;
+    }
 };
 
 // 查看证书详情

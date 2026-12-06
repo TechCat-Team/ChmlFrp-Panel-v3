@@ -444,6 +444,8 @@ const editTunnel = async (card: TunnelCard) => {
     formData.encryption = card.encryption === 'true';
     formData.compression = card.compression === 'true';
     formData.forceHttps = card.forceHttps === 'true';
+    formData.httpsTerminate = card.httpsTerminate === 'true';
+    formData.sslCertificateId = card.sslCertificateId ?? null;
 
     if (card.type === 'http' || card.type === 'https') {
         // 调用API获取用户的免费二级域名

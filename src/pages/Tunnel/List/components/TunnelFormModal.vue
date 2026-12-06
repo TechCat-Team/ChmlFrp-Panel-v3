@@ -241,7 +241,58 @@
                                         <n-switch v-model:value="formData.forceHttps" />
                                     </n-flex>
                                 </n-col>
+                                <n-col v-if="formData.type === 'HTTPS'" :span="isMobile ? 24 : 12">
+                                    <n-flex justify="space-between" align="center">
+                                        <n-flex align="center" :size="4">
+                                            <n-p class="switch-row-label">HTTP 回源</n-p>
+                                            <n-tooltip trigger="hover">
+                                                <template #trigger>
+                                                    <n-icon
+                                                        :component="HelpCircleOutline"
+                                                        color="#C2C2C2"
+                                                        style="cursor: help"
+                                                    />
+                                                </template>
+                                                开启后由节点使用所选证书终止 TLS，再转发明文 HTTP 到本地服务，本地无需配置
+                                                HTTPS
+                                            </n-tooltip>
+                                        </n-flex>
+                                        <n-switch v-model:value="formData.httpsTerminate" />
+                                    </n-flex>
+                                </n-col>
                             </n-row>
+                            <n-form-item
+                                v-if="formData.type === 'HTTPS' && formData.httpsTerminate"
+                                label="回源证书"
+                                style="margin-top: 12px"
+                            >
+                                <n-select
+                                    v-model:value="formData.sslCertificateId"
+                                    :options="certificateOptions"
+                                    :loading="certificateLoading"
+                                    filterable
+                                    placeholder="请选择用于终止 TLS 的证书"
+                                />
+                                <template #feedback>
+                                    <n-text depth="3" style="font-size: 12px">
+                                        证书需在「扩展功能 - 免费SSL」导入，且覆盖当前隧道域名
+                                    </n-text>
+                                </template>
+                            </n-form-item>
+                            <n-alert
+                                v-if="
+                                    formData.type === 'HTTPS' &&
+                                    formData.httpsTerminate &&
+                                    !certificateLoading &&
+                                    certificateOptions.length === 0
+                                "
+                                type="warning"
+                                style="margin-top: 12px"
+                            >
+                                暂无可用证书，请先到
+                                <n-button text type="primary" @click="router.push('/expand/free-ssl')">免费SSL</n-button>
+                                导入证书。
+                            </n-alert>
                             <n-form-item label="额外参数" path="ap" style="margin-top: 12px">
                                 <n-input v-model:value="formData.ap" type="textarea" />
                             </n-form-item>
@@ -261,11 +312,13 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { DOMAIN_WHITELIST_PATH, isMainlandNode, requiresTunnelDomainWhitelist } from '@/utils/tunnelDomainWhitelist';
 import { useMessage } from 'naive-ui';
 import { storeToRefs } from 'pinia';
+import api from '@/api';
+import type { CertificateListItem } from '@/api/v2/ssl/ssl';
 import type { TunnelFormData, NodeInfo } from '../types';
 import { ACCESS_RULE_MODE_OPTIONS, REGION_OPTIONS } from '../constants';
 import { useScreenStore } from '@/stores/useScreen';
@@ -297,6 +350,135 @@ const { screenWidth } = storeToRefs(screenStore);
 const isMobile = computed(() => screenWidth.value < 768);
 const tabPlacement = computed(() => (isMobile.value ? 'top' : 'left'));
 const activeTab = ref('basic');
+
+// HTTP 回源证书
+const certificates = ref<CertificateListItem[]>([]);
+const certificateLoading = ref(false);
+
+const normalizeDomain = (value: string): string =>
+    value
+        .trim()
+        .toLowerCase()
+        .replace(/^https?:\/\//, '')
+        .split('/')[0]
+        .split(':')[0]
+        .replace(/\.+$/, '');
+
+const coversDomain = (certificateDomains: string, domain: string): boolean => {
+    if (!domain) return false;
+    return certificateDomains
+        .split(',')
+        .map((item) => normalizeDomain(item))
+        .filter(Boolean)
+        .some((pattern) => {
+            if (pattern === domain) return true;
+            if (!pattern.startsWith('*.')) return false;
+            const suffix = pattern.slice(1);
+            if (!domain.endsWith(suffix)) return false;
+            const label = domain.slice(0, domain.length - suffix.length);
+            return label.length > 0 && !label.includes('.');
+        });
+};
+
+const certificateOptions = computed(() =>
+    certificates.value
+        .filter(
+            (certificate) =>
+                certificate.status === 'issued' &&
+                (!certificate.expiresAt || new Date(certificate.expiresAt).getTime() > Date.now())
+        )
+        .map((certificate) => ({
+            label: certificate.expiresAt
+                ? `${certificate.domains}（${certificate.expiresAt.slice(0, 10)} 到期）`
+                : certificate.domains,
+            value: certificate.id,
+        }))
+);
+
+const currentDomain = (): string => {
+    if (props.formData.domainNameLabel === '免费域名') {
+        return normalizeDomain(`${props.formData.recordValue}.${props.formData.choose}`);
+    }
+    return normalizeDomain(props.formData.domain || '');
+};
+
+const selectMatchingCertificate = () => {
+    const domain = currentDomain();
+    if (!domain) return;
+    const current = props.formData.sslCertificateId;
+    if (current && certificateOptions.value.some((option) => option.value === current)) {
+        return;
+    }
+    const matched = certificates.value.find(
+        (certificate) =>
+            certificate.status === 'issued' &&
+            (!certificate.expiresAt || new Date(certificate.expiresAt).getTime() > Date.now()) &&
+            coversDomain(certificate.domains, domain)
+    );
+    if (matched) {
+        props.formData.sslCertificateId = matched.id;
+    }
+};
+
+const loadCertificates = async () => {
+    if (certificateLoading.value) return;
+    certificateLoading.value = true;
+    try {
+        const response = await api.v2.ssl.getCertificateList('issued');
+        certificates.value = response.data.certificates || [];
+        selectMatchingCertificate();
+    } catch (error) {
+        message.error('获取证书列表失败: ' + (error as Error).message);
+    } finally {
+        certificateLoading.value = false;
+    }
+};
+
+watch(
+    () => props.show,
+    async (show) => {
+        if (show && props.formData.type === 'HTTPS') {
+            await loadCertificates();
+        }
+    }
+);
+
+watch(
+    () => props.formData.type,
+    async (type) => {
+        if (type !== 'HTTPS') {
+            props.formData.httpsTerminate = false;
+            props.formData.sslCertificateId = null;
+            return;
+        }
+        if (props.show) {
+            await loadCertificates();
+        }
+    }
+);
+
+watch(
+    () => props.formData.httpsTerminate,
+    async (enabled) => {
+        if (!enabled) {
+            props.formData.sslCertificateId = null;
+            return;
+        }
+        if (certificates.value.length === 0) {
+            await loadCertificates();
+        }
+        selectMatchingCertificate();
+    }
+);
+
+watch(
+    () => [props.formData.domain, props.formData.recordValue, props.formData.choose],
+    () => {
+        if (props.formData.httpsTerminate) {
+            selectMatchingCertificate();
+        }
+    }
+);
 
 const ipRulesText = computed({
     get: () => props.formData.ipRules.join('\n'),

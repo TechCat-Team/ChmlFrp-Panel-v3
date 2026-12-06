@@ -28,6 +28,8 @@ interface TunnelListResponse extends BaseResponse {
         regionRuleMode?: 'none' | 'whitelist' | 'blacklist';
         regionRules?: string[];
         forceHttps?: string;
+        httpsTerminate?: string;
+        sslCertificateId?: number | null;
     }> | null;
 }
 
@@ -92,6 +94,8 @@ export const createTunnel = (params: {
     banddomain?: string;
     extraparams?: string;
     forceHttps?: boolean;
+    httpsTerminate?: boolean;
+    sslCertificateId?: number;
     ipRuleMode?: 'none' | 'whitelist' | 'blacklist';
     ipRules?: string[];
     regionRuleMode?: 'none' | 'whitelist' | 'blacklist';
@@ -150,6 +154,8 @@ export const updateTunnel = (params: {
     compression?: boolean | string;
     extraparams?: string;
     forceHttps?: boolean;
+    httpsTerminate?: boolean;
+    sslCertificateId?: number;
     ipRuleMode?: 'none' | 'whitelist' | 'blacklist';
     ipRules?: string[];
     regionRuleMode?: 'none' | 'whitelist' | 'blacklist';

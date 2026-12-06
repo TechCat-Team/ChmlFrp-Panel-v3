@@ -46,6 +46,8 @@ export function useTunnelForm(
         regionRuleMode: 'none',
         regionRules: [],
         forceHttps: false,
+        httpsTerminate: false,
+        sslCertificateId: null,
     });
 
     const domainNameOptions = ref<{ label: string; value: string }[]>([]);

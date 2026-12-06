@@ -63,8 +63,11 @@ export function useCertificateOperations(
             return;
         }
 
-        // 与后端一致：仅未到期的已签发证书需要扣除积分
+        // 手动导入的证书属于用户自有证书，删除不扣积分
+        const isManual = certificate.provider === 'manual';
+        // 与后端一致：仅未到期的 ACME 已签发证书需要扣除积分
         const shouldDeductPoints =
+            !isManual &&
             certificate.status === 'issued' &&
             !!certificate.expiresAt &&
             new Date(certificate.expiresAt).getTime() > Date.now();
@@ -115,13 +118,14 @@ export function useCertificateOperations(
                 },
             });
         } else {
-            // 已到期或未签发证书，删除免费
+            // 已到期、未签发或手动导入的证书，删除免费
             dialog.warning({
                 title: '确认删除证书',
-                content: certificate.expiresAt
-                    ? `为防止滥用，该证书已于 ${formatDateTime(certificate.expiresAt)} 到期，本次删除免费。此操作不可恢复，确认删除？`
-                    : `确认删除证书 "${certificate.domains}"？本次删除免费，此操作不可恢复。`,
-                positiveText: '确认免费删除',
+                content:
+                    isManual || !certificate.expiresAt
+                        ? `确认删除证书 "${certificate.domains}"？本次删除不扣积分，此操作不可恢复。`
+                        : `为防止滥用，该证书已于 ${formatDateTime(certificate.expiresAt)} 到期，本次删除免费。此操作不可恢复，确认删除？`,
+                positiveText: '确认删除',
                 negativeText: '取消',
                 onPositiveClick: async () => {
                     if (!userInfo?.usertoken) {

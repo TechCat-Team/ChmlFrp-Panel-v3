@@ -55,4 +55,5 @@ export const PROVIDER_NAMES: Record<SSLProvider, string> = {
     letsencrypt: "Let's Encrypt",
     zerossl: 'ZeroSSL',
     google: 'Google',
+    manual: '手动导入',
 };

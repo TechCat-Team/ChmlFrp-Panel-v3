@@ -167,6 +167,11 @@ export function useTunnelEdit(
             compression: formData.compression.toString(),
             extraparams: formData.ap || undefined,
             forceHttps: typeLower === 'https' ? formData.forceHttps : undefined,
+            httpsTerminate: typeLower === 'https' ? formData.httpsTerminate : undefined,
+            sslCertificateId:
+                typeLower === 'https' && formData.httpsTerminate && formData.sslCertificateId
+                    ? formData.sslCertificateId
+                    : undefined,
             ipRuleMode: formData.ipRuleMode,
             ipRules: formData.ipRules.map((rule) => rule.trim()).filter(Boolean),
             regionRuleMode: formData.regionRuleMode,

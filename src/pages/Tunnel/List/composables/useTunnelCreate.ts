@@ -77,6 +77,11 @@ export function useTunnelCreate(
                 banddomain: isHttp ? banddomain : undefined,
                 remoteport: isHttp ? undefined : Number(formData.dorp),
                 forceHttps: formData.type === 'HTTPS' ? formData.forceHttps : undefined,
+                httpsTerminate: formData.type === 'HTTPS' ? formData.httpsTerminate : undefined,
+                sslCertificateId:
+                    formData.type === 'HTTPS' && formData.httpsTerminate && formData.sslCertificateId
+                        ? formData.sslCertificateId
+                        : undefined,
                 ipRuleMode: formData.ipRuleMode,
                 ipRules: formData.ipRules.map((rule) => rule.trim()).filter(Boolean),
                 regionRuleMode: formData.regionRuleMode,

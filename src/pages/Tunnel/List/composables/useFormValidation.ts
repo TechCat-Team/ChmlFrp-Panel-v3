@@ -67,6 +67,10 @@ export function useFormValidation() {
                 }
             }
         }
+        if (formData.type === 'HTTPS' && formData.httpsTerminate && !formData.sslCertificateId) {
+            message.error('开启 HTTP 回源后必须选择证书');
+            return null;
+        }
         return true;
     };
 
