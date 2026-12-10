@@ -29,7 +29,7 @@
             :data="data"
             :loading="loading"
             :pagination="pagination"
-            :scroll-x="1400"
+            :scroll-x="1580"
             striped
             :single-line="false"
             size="medium"

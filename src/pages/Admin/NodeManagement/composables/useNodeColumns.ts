@@ -307,6 +307,34 @@ export function useNodeColumns(handlers: NodeColumnHandlers) {
             },
         },
         {
+            title: '版本号',
+            key: 'version',
+            width: 180,
+            align: 'center',
+            render(row) {
+                const version = row.version?.trim();
+                return h(
+                    NTag,
+                    {
+                        type: version ? 'info' : 'warning',
+                        size: 'small',
+                        bordered: false,
+                        round: true,
+                    },
+                    {
+                        default: () =>
+                            h(
+                                'span',
+                                {
+                                    style: 'font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px;',
+                                },
+                                version || '未上报'
+                            ),
+                    }
+                );
+            },
+        },
+        {
             title: '操作',
             key: 'actions',
             width: 80,

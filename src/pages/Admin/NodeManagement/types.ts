@@ -17,6 +17,8 @@ export interface Node {
     web: string;
     udp: string;
     fangyu: string;
+    /** frps 通过节点上报写入的版本号，未上报时为 null */
+    version?: string | null;
     notes: string;
     rport: string;
     auth: string;
